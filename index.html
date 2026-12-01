@@ -1,10 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>(function(){var d=document.documentElement;try{var s=localStorage.getItem("gf_theme");if(s==="dark"||s==="light")d.setAttribute("data-theme",s);}catch(e){}if(/^https?:$/.test(location.protocol))d.classList.add("pending");})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Goodfield Printing</title>
 <style>
+html.pending{background:var(--bg)}
+html.pending body{visibility:hidden}
+html.pending #lock{visibility:visible}
 :root{--ink:#14284A;--muted:#5A6A86;--c:#5B8DC4;--m:#3F7D31;--g:#7DB95E;--y:#B5D98A;--n:#A9C4E4;--err:#B3261E;--glass:rgba(255,255,255,.46);--edge:rgba(255,255,255,.72);--sh:0 10px 34px rgba(20,40,74,.12);--bg:#EEF3FA;--b1:#BBD6F6;--b2:#CBEBBD;--b3:#D2E2F8;--b4:#E2F2C6;--field:rgba(255,255,255,.55);--segbg:rgba(255,255,255,.38);--thumb:rgba(255,255,255,.96);--on:#3F7D31;--alt:rgba(255,255,255,.5);--rule:rgba(20,40,74,.1);--hi:rgba(255,255,255,.85);--hi2:rgba(255,255,255,.25);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -611,15 +615,32 @@ function showLock(){
 function lockApp(){
   STAFF_TOKEN = ""; SITE_TOKEN = ""; saveTokens(); refreshLockBtn();
   var b = document.querySelector('#mode button[data-v="order"]'); if(b && sel.mode !== "order") b.click();
-  if(SITE_LOCKED) showLock();
+  if(SITE_LOCKED){ document.documentElement.classList.add("pending"); showLock(); }
 }
+// the page stays hidden until the script says whether the site is locked (and whether this visitor may enter)
+function revealApp(){ document.documentElement.classList.remove("pending"); }
+function lockFlag(v){ try{ localStorage.setItem("gf_locked", v ? "1" : "0"); }catch(e){} }
+function wasLocked(){ try{ return localStorage.getItem("gf_locked") === "1"; }catch(e){ return false; } }
 function checkLock(){
-  if(!SCRIPT_URL || !window.fetch || !/^https?:$/.test(location.protocol)) return;
-  fetch(SCRIPT_URL + "?type=lockinfo&token=" + encodeURIComponent(authToken())).then(function(r){ return r.json(); }).then(function(j){
-    SITE_LOCKED = !!(j && j.locked);
-    if(SITE_LOCKED && !j.valid){ STAFF_TOKEN = ""; SITE_TOKEN = ""; saveTokens(); showLock(); }
+  if(!SCRIPT_URL || !window.fetch || !/^https?:$/.test(location.protocol)){ revealApp(); return; }
+  // a site known to be locked shows the password screen at once, before anything else
+  var hasToken = !!(SITE_TOKEN || STAFF_TOKEN);
+  if(wasLocked() && !hasToken){ SITE_LOCKED = true; showLock(); }
+  var finished = false;
+  function failed(){
+    if(finished) return; finished = true;
+    if(wasLocked()){ SITE_LOCKED = true; showLock(); }   // cannot confirm: stay closed
+    else revealApp();
     refreshLockBtn();
-  }).catch(function(){});
+  }
+  var timer = setTimeout(failed, 8000);
+  fetch(SCRIPT_URL + "?type=lockinfo&token=" + encodeURIComponent(authToken())).then(function(r){ return r.json(); }).then(function(j){
+    if(finished) return; finished = true; clearTimeout(timer);
+    SITE_LOCKED = !!(j && j.locked); lockFlag(SITE_LOCKED);
+    if(SITE_LOCKED && !j.valid){ STAFF_TOKEN = ""; SITE_TOKEN = ""; saveTokens(); showLock(); }
+    else { $("lock").style.display = "none"; revealApp(); }
+    refreshLockBtn();
+  }).catch(function(){ clearTimeout(timer); failed(); });
 }
 
 // ---------- payments (staff only) ----------
@@ -891,7 +912,7 @@ $("lgo").onclick = function(){
     $("lgo").disabled = false;
     if(j && j.ok){
       if(j.role === "staff") STAFF_TOKEN = j.token; else SITE_TOKEN = j.token;
-      saveTokens(); refreshLockBtn(); $("lock").style.display = "none";
+      saveTokens(); refreshLockBtn(); $("lock").style.display = "none"; revealApp();
     } else $("le").textContent = (j && j.error === "locked") ? t("Too many attempts. Try again in 15 minutes.") : t("Wrong password.");
   }).catch(function(){ $("lgo").disabled = false; $("le").textContent = t("Could not check the code. Check your connection and try again."); });
 };
