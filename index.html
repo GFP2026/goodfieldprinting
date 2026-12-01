@@ -45,7 +45,7 @@ p{margin:0 0 12px}
 label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
 input,select{width:100%;font:inherit;font-size:16px;padding:13px 14px;border:1px solid var(--edge);border-radius:14px;background:var(--field);color:var(--ink);box-shadow:inset 0 1px 3px rgba(20,40,74,.08)}
 input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid rgba(91,141,196,.55);outline-offset:2px}
-.row{display:flex;gap:10px}.row>div{flex:1}
+.row{display:flex;gap:10px}.row>div{flex:1;min-width:0}
 .seg{position:relative;display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--segbg);border:1px solid var(--edge);box-shadow:inset 0 1px 3px rgba(20,40,74,.08)}
 .seg button{position:relative;z-index:1;flex:1;padding:11px 8px;font:inherit;font-weight:600;border:0;border-radius:999px;background:transparent;color:var(--ink);transition:color .3s ease,transform .2s cubic-bezier(.32,.72,0,1)}
 .seg button.on{color:var(--on)}
@@ -56,6 +56,30 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid 
 @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
 .show{animation:rise .5s cubic-bezier(.32,.72,0,1)}
 .out{opacity:0;transform:translateY(-8px) scale(.985);transition:opacity .17s ease,transform .17s ease}
+@media (min-width:1024px){
+.wrap{max-width:1280px;padding:0 28px 56px;display:grid;grid-template-columns:260px minmax(0,1fr);column-gap:28px;align-items:start}
+.wrap>.bars{grid-column:1/-1}
+.wrap>.side{grid-column:1;grid-row:2;position:sticky;top:16px}
+.wrap>#entry,.wrap>#payview{grid-column:2;grid-row:2}
+.wrap>h1,.wrap>.lead,.wrap>.cta,.wrap>.tag,.wrap>h2#order{display:none}
+.side .brand{margin-top:14px}
+.side .tools{justify-content:flex-start}
+.side .logo{width:100%;max-width:220px}
+.side .herologo{padding:18px 10px}
+.side .acc{margin:0;font-size:16px;padding:13px 16px}
+.side>.ocard{margin-top:14px;margin-bottom:0}
+.side .seg.vert{flex-direction:column;border-radius:20px}
+.side .seg.vert button{text-align:left;padding:12px 16px;border-radius:16px}
+.side .seg.vert .thumb{border-radius:16px}
+.side>.acc{margin-top:14px}
+#entry{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:20px;align-items:start}
+#entry>*{grid-column:1}
+#entry>.sum{grid-column:2;grid-row:1/span 30;position:sticky;top:16px}
+#entry>.sum>.ocard{margin-top:0}
+#payview{grid-template-columns:320px minmax(0,1fr);column-gap:20px;align-items:start}
+#payview:not([style*="none"]){display:grid}
+#payview>.ocard:first-child{position:sticky;top:16px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .chk{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:var(--ink);margin:12px 0 0}
 .chk input{width:20px;height:20px;padding:0;flex:none;accent-color:var(--m)}
@@ -386,7 +410,13 @@ function place(seg){
   var first = !th.dataset.p && a.offsetWidth > 0;
   if(first) th.style.transition = "none";
   th.style.width = a.offsetWidth + "px";
-  th.style.transform = "translateX(" + a.offsetLeft + "px)";
+  if(seg.classList.contains("vert")){
+    th.style.height = a.offsetHeight + "px"; th.style.top = "0"; th.style.bottom = "auto";
+    th.style.transform = "translate(" + a.offsetLeft + "px," + a.offsetTop + "px)";
+  } else {
+    th.style.height = ""; th.style.top = ""; th.style.bottom = "";
+    th.style.transform = "translateX(" + a.offsetLeft + "px)";
+  }
   if(first){ void th.offsetWidth; th.style.transition = ""; th.dataset.p = "1"; }
 }
 function placeAll(){ document.querySelectorAll(".seg").forEach(place); }
@@ -1005,8 +1035,40 @@ addPart({ pages: "100" });
 applyLang();
 refreshLockBtn();
 checkLock();
+// ---------- wide screens (laptops): side menu, form in the middle, price summary on the right ----------
+var wideMQ = window.matchMedia ? matchMedia("(min-width:1024px)") : null, wideMoved = [];
+function moveTo(box, node){
+  var mk = document.createComment(""); node.parentNode.insertBefore(mk, node); wideMoved.push([node, mk]); box.appendChild(node);
+}
+// a sticky menu taller than the window could never be scrolled to its end, so let it scroll with the page then
+function fitSide(){
+  var s = document.querySelector(".wrap > .side"); if(!s) return;
+  s.style.position = "";
+  if(s.offsetHeight > window.innerHeight - 32) s.style.position = "static";
+}
+function wideLayout(){
+  var on = !!(wideMQ && wideMQ.matches), side = document.querySelector(".wrap > .side");
+  if(on && !side){
+    var wrap = document.querySelector(".wrap"), bars = wrap.querySelector(".bars");
+    side = document.createElement("div"); side.className = "side"; bars.parentNode.insertBefore(side, bars.nextSibling);
+    var sum = document.createElement("div"); sum.className = "sum"; $("entry").appendChild(sum);
+    moveTo(side, wrap.querySelector(".brand")); moveTo(side, $("mode").parentNode);
+    moveTo(side, $("priceBtn")); moveTo(side, $("pricePanel"));
+    [$("total").parentNode, $("err"), $("send"), $("report"), $("msg")].forEach(function(n){ moveTo(sum, n); });
+    $("mode").classList.add("vert");
+    if(window.ResizeObserver) new ResizeObserver(fitSide).observe(side);
+  } else if(!on && side){
+    wideMoved.forEach(function(p){ p[1].parentNode.insertBefore(p[0], p[1].nextSibling); p[1].parentNode.removeChild(p[1]); });
+    wideMoved = []; var s = document.querySelector("#entry > .sum"); if(s) s.parentNode.removeChild(s);
+    side.parentNode.removeChild(side); $("mode").classList.remove("vert");
+  }
+  placeAll();
+}
+if(wideMQ){ if(wideMQ.addEventListener) wideMQ.addEventListener("change", wideLayout); else if(wideMQ.addListener) wideMQ.addListener(wideLayout); }
+wideLayout();
 window.addEventListener("load", placeAll);
 window.addEventListener("resize", placeAll);
+window.addEventListener("resize", fitSide);
 requestAnimationFrame(function(){ document.body.classList.add("ready"); });
 if(SCRIPT_URL && window.fetch){
   fetch(SCRIPT_URL + "?type=prices").then(function(r){ return r.json(); }).then(applyPrices).catch(function(){});

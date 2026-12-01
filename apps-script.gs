@@ -109,13 +109,15 @@ function login(b) {
   if (lockedOut()) return jsonOut({ ok: false, error: 'locked', minutes: LOCK_MINUTES });
   var code = String(b.code || ''), P = props();
   var staff = P.getProperty('REPORT_CODE'), site = P.getProperty('SITE_PASSWORD');
-  if (staff && sameStr(code, staff)) {
+  // two separate doors: the site door takes ONLY the site password, the staff door takes ONLY the staff code
+  if (b.scope === 'site') {
+    if (site && sameStr(code, site)) {
+      CacheService.getScriptCache().remove('fails');
+      return jsonOut({ ok: true, role: 'site', token: makeToken('site', SITE_TOKEN_HOURS) });
+    }
+  } else if (staff && sameStr(code, staff)) {
     CacheService.getScriptCache().remove('fails');
     return jsonOut({ ok: true, role: 'staff', token: makeToken('staff', STAFF_TOKEN_HOURS) });
-  }
-  if (b.scope === 'site' && site && sameStr(code, site)) {
-    CacheService.getScriptCache().remove('fails');
-    return jsonOut({ ok: true, role: 'site', token: makeToken('site', SITE_TOKEN_HOURS) });
   }
   noteFail();
   return jsonOut({ ok: false, error: 'wrong' });
