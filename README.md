@@ -8,7 +8,7 @@ Static site (plain HTML, CSS, JavaScript, no build step): portfolio, price list,
 - `og-image.jpg` - preview picture when the link is shared in messengers
 
 ## Where to edit
-- Prices (TJS): top of the `<script>` in index.html (`PRICE`, `CARD_PER_SHEET`, `CUT_A5`, `BINDING`)
+- Prices (TJS): top of the `<script>` in index.html (`PRICE`, `CARD_PER_SHEET`, `CUT_A5` (per sheet), `BINDING`)
 - `SCRIPT_URL`: Google Apps Script Web app URL (orders -> email + sheet "Orders", print log -> sheet "Print Log")
 - Translations: the `ROWS` list in the script (English, Russian)
 
@@ -26,3 +26,9 @@ GitHub Pages: upload the files to the repository root and commit.
 ## Files, comments and totals
 - Customers can attach up to 3 files (500 MB each, sent in 5 MB pieces); they are saved in the Drive folder "Goodfield Orders" and the links go to the Orders sheet (Files) and the email. The comment goes to the Comment column.
 - Orders and Print Log end with a TOTAL row (SUM formulas) that the script keeps at the bottom after every new row.
+
+## Security
+- Passwords are checked by the Google script, never by the page. A correct login returns a signed token that expires (customers 12 h, staff 4 h); changing a password cancels all tokens at once.
+- Script properties: `REPORT_CODE` = staff code, `SITE_PASSWORD` = optional password for the whole site (leave it out to keep the site public).
+- 6 wrong passwords lock all logins for 15 minutes; orders and uploads per hour are capped; text that starts with = + - @ is stored as plain text in the sheet.
+- The page locks itself after 10 minutes without activity and has a lock button.
